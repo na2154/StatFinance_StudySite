@@ -1659,7 +1659,7 @@ rubric:"Local maxima / non-convexity; robustness of the optimum."}]},
 ]);
 /* ================= state ================= */
 const LS_KEY = "sfin_final_v1";
-const DEFAULT_WORKER_URL = "";   // set after the shared Worker is deployed
+const DEFAULT_WORKER_URL = "https://public-statfinance.nirelsw12.workers.dev/";
 const AI_DAILY_LIMIT = 40;       // shared-tutor calls per browser per day
 const DEFAULT_STATE = { theme:null, workerUrl:"", geminiKey:"", aiUsage:null, cards:{}, drill:{}, attempts:{}, frNotes:{} };
 let S = Object.assign({}, DEFAULT_STATE, JSON.parse(localStorage.getItem(LS_KEY)||"{}"));
