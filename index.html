@@ -2289,7 +2289,7 @@ function renderAI(m){
   const u = usageToday();
   const shared = el("div",{class:"card"},`<h2 style="margin-top:0">Shared tutor</h2>
     <p>Grading and explanations run through a shared Worker (no setup needed once the class URL is filled in). Limited to ${AI_DAILY_LIMIT} requests per day per browser so the free quota lasts for everyone. Used today: <b>${u.n}</b>/${AI_DAILY_LIMIT}.</p>`);
-  const inp = el("input",{type:"text",placeholder:"https://statfinance-tutor.NAME.workers.dev",style:"width:100%;max-width:520px"});
+  const inp = el("input",{type:"text",placeholder:"https://public-statfinance.nirelsw12.workers.dev/",style:"width:100%;max-width:520px"});
   inp.value = S.workerUrl || DEFAULT_WORKER_URL || "";
   const saveB = el("button",{class:"btn"},"Save");
   saveB.onclick = ()=>{ S.workerUrl = inp.value.trim(); save(); out.style.display="block"; out.textContent="Saved."; };
