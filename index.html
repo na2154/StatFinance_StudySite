@@ -1659,7 +1659,9 @@ rubric:"Local maxima / non-convexity; robustness of the optimum."}]},
 ]);
 /* ================= state ================= */
 const LS_KEY = "sfin_final_v1";
-const DEFAULT_STATE = { theme:null, workerUrl:"", cards:{}, drill:{}, attempts:{}, frNotes:{} };
+const DEFAULT_WORKER_URL = "";   // set after the shared Worker is deployed
+const AI_DAILY_LIMIT = 40;       // shared-tutor calls per browser per day
+const DEFAULT_STATE = { theme:null, workerUrl:"", geminiKey:"", aiUsage:null, cards:{}, drill:{}, attempts:{}, frNotes:{} };
 let S = Object.assign({}, DEFAULT_STATE, JSON.parse(localStorage.getItem(LS_KEY)||"{}"));
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(S)); }
 
@@ -1711,10 +1713,41 @@ function nav(id, arg){
 }
 
 /* ================= AI helper ================= */
+function buildPrompt(p){
+  const course = p.course || "Statistical Methods in Finance (36-466/666)";
+  if(p.type==="grade"){
+    return `You are a teaching assistant grading a practice final exam answer for the course ${course}.\n\nThe exam section works like this: the student is shown a page of lecture notes and must explain, in their own words, what is going on. Grading rewards recognition and clear explanation of concepts, not memorized formulas or code.\n\nNOTES EXCERPT (context): ${p.excerpt||"(not provided)"}\n\nQUESTION: ${p.question}\n\nMODEL ANSWER: ${p.modelAnswer}\n\nWHAT THE GRADER LOOKS FOR: ${p.rubric||"(see model answer)"}\n\nSTUDENT'S ANSWER: ${p.student}\n\nGrade the student's answer. Respond in exactly this format:\nScore: X/10\nWhat you got right: (1-2 sentences)\nWhat's missing or wrong: (1-2 sentences; say "Nothing major" if solid)\nOne tip: (a single sentence to improve exam answers like this)\nKeep it encouraging and under 120 words.`;
+  }
+  return `You are a patient tutor for the course ${course}. A student wants a concept explained more deeply.\n\n${p.context?"Context:\n"+p.context+"\n":""}\nRequest: ${p.concept}\n\nExplain clearly in under 150 words, using intuition first and at most light math. End with a one-line memory hook.`;
+}
+function aiConfigured(){ return !!((S.geminiKey||"").trim() || (S.workerUrl||DEFAULT_WORKER_URL||"").trim()); }
+function usageToday(){
+  const today = new Date().toISOString().slice(0,10);
+  if(!S.aiUsage || S.aiUsage.date!==today){ S.aiUsage={date:today,n:0}; }
+  return S.aiUsage;
+}
+const RATE_MSG = "The tutor is busy (rate limit reached). Wait a minute and try again, or paste your own free Gemini key under AI Tutor Setup for unlimited use.";
 async function askAI(payload){
-  const url = (S.workerUrl||"").trim();
+  const key = (S.geminiKey||"").trim();
+  const prompt = buildPrompt(payload);
+  if(key){
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encodeURIComponent(key),
+      {method:"POST", headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({contents:[{parts:[{text:prompt}]}], generationConfig:{maxOutputTokens:700}})});
+    if(r.status===429) throw new Error(RATE_MSG);
+    if(!r.ok) throw new Error("Gemini error "+r.status+": "+(await r.text()).slice(0,200));
+    const j = await r.json();
+    const text = (((j.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||"").join("")||"";
+    if(!text) throw new Error("Empty response from Gemini.");
+    return text;
+  }
+  const url = (S.workerUrl||DEFAULT_WORKER_URL||"").trim();
   if(!url) throw new Error("no-worker");
-  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+  const u = usageToday();
+  if(u.n>=AI_DAILY_LIMIT) throw new Error("Daily limit of "+AI_DAILY_LIMIT+" shared-tutor requests reached in this browser. Paste your own free Gemini key under AI Tutor Setup for unlimited use, or come back tomorrow.");
+  u.n++; save();
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prompt})});
+  if(r.status===429) throw new Error(RATE_MSG);
   if(!r.ok){ throw new Error("Worker error "+r.status+": "+(await r.text()).slice(0,300)); }
   const j = await r.json();
   return j.text || j.completion || JSON.stringify(j);
@@ -1725,8 +1758,8 @@ function aiBox(container, payload, btnLabel){
   const out = el("div",{class:"explain",style:"display:none;white-space:pre-wrap"});
   btn.onclick = async ()=>{
     out.style.display="block";
-    if(!(S.workerUrl||"").trim()){
-      out.innerHTML = 'AI tutor isn\'t connected yet. Open <b>AI Tutor Setup</b> in the sidebar and paste your Cloudflare Worker URL.';
+    if(!aiConfigured()){
+      out.innerHTML = 'AI tutor is not connected yet. Open <b>AI Tutor Setup</b> in the sidebar.';
       return;
     }
     out.textContent = "Thinking…"; btn.disabled = true;
@@ -2011,7 +2044,7 @@ function frQuestionBlock(set, qi, opts){
   grade.onclick=async ()=>{
     const out = el("div",{class:"explain",style:"white-space:pre-wrap"},"Grading…");
     fb.append(out);
-    if(!(S.workerUrl||"").trim()){ out.innerHTML='AI tutor isn\'t connected yet — open <b>AI Tutor Setup</b> and paste your Worker URL. Meanwhile use "Show model answer" to self-grade.'; return; }
+    if(!aiConfigured()){ out.innerHTML='AI tutor is not connected yet — open <b>AI Tutor Setup</b>. Meanwhile use "Show model answer" to self-grade.'; return; }
     grade.disabled=true;
     try{
       out.textContent = await askAI({type:"grade",
@@ -2208,7 +2241,7 @@ function gradeExam(){
   });
   const gradeAll = el("button",{class:"btn"},"AI-grade all of Section 2");
   gradeAll.onclick=async ()=>{
-    if(!(S.workerUrl||"").trim()){ alert("Connect the AI tutor first (AI Tutor Setup in the sidebar)."); return; }
+    if(!aiConfigured()){ alert("Connect the AI tutor first (AI Tutor Setup in the sidebar)."); return; }
     gradeAll.disabled=true;
     for(const blk of frHolder.querySelectorAll(".fr-grade-blk")){
       const out=blk._aiOut; out.style.display="block"; out.textContent="Grading…";
@@ -2252,27 +2285,43 @@ function gradeExam(){
 
 /* ================= AI setup ================= */
 function renderAI(m){
-  m.append(el("div",null,`<h1>AI Tutor Setup</h1>
-    `));
-  const card=el("div",{class:"card"},`<h2 style="margin-top:0">Connect</h2>
-    <p>Paste the Worker URL (ends in <code>.workers.dev</code>):</p>`);
-  const inp=el("input",{type:"text",placeholder:"https://statfinance-tutor.YOURNAME.workers.dev",style:"width:100%;max-width:520px"});
-  inp.value=S.workerUrl||"";
-  const saveB=el("button",{class:"btn"},"Save");
-  const test=el("button",{class:"btn ghost"},"Test connection");
-  const out=el("div",{class:"explain",style:"display:none;white-space:pre-wrap"});
-  saveB.onclick=()=>{S.workerUrl=inp.value.trim();save();out.style.display="block";out.textContent="Saved. This is stored only in your browser.";};
-  test.onclick=async ()=>{
-    S.workerUrl=inp.value.trim();save();
-    out.style.display="block";out.textContent="Testing…";
-    try{ out.textContent="Connected. Claude says: "+await askAI({type:"explain",concept:"Say 'ready to study' in five words or fewer.",context:""}); }
-    catch(err){ out.textContent=""+(err.message==="no-worker"?"Enter a URL first.":err.message); }
+  m.append(el("div",null,`<h1>AI Tutor Setup</h1>`));
+  const u = usageToday();
+  const shared = el("div",{class:"card"},`<h2 style="margin-top:0">Shared tutor</h2>
+    <p>Grading and explanations run through a shared Worker (no setup needed once the class URL is filled in). Limited to ${AI_DAILY_LIMIT} requests per day per browser so the free quota lasts for everyone. Used today: <b>${u.n}</b>/${AI_DAILY_LIMIT}.</p>`);
+  const inp = el("input",{type:"text",placeholder:"https://statfinance-tutor.NAME.workers.dev",style:"width:100%;max-width:520px"});
+  inp.value = S.workerUrl || DEFAULT_WORKER_URL || "";
+  const saveB = el("button",{class:"btn"},"Save");
+  saveB.onclick = ()=>{ S.workerUrl = inp.value.trim(); save(); out.style.display="block"; out.textContent="Saved."; };
+  const tb = el("div",{class:"toolbar"}); tb.append(saveB);
+  shared.append(inp,tb);
+  m.append(shared);
+
+  const own = el("div",{class:"card"},`<h2 style="margin-top:0">Use my own key (recommended)</h2>
+    <p>Get a free Gemini API key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> (Google account, one click, no card). Paste it below — it is stored only in this browser, the site then calls Gemini directly, and the daily limit does not apply.</p>`);
+  const kinp = el("input",{type:"password",placeholder:"AIza…",style:"width:100%;max-width:520px"});
+  kinp.value = S.geminiKey || "";
+  const ksave = el("button",{class:"btn"},"Save key");
+  const kclear = el("button",{class:"btn ghost"},"Remove key");
+  ksave.onclick = ()=>{ S.geminiKey = kinp.value.trim(); save(); out.style.display="block"; out.textContent = S.geminiKey ? "Key saved in this browser." : "No key entered."; };
+  kclear.onclick = ()=>{ S.geminiKey=""; kinp.value=""; save(); out.style.display="block"; out.textContent="Key removed."; };
+  const ktb = el("div",{class:"toolbar"}); ktb.append(ksave,kclear);
+  own.append(kinp,ktb);
+  m.append(own);
+
+  const test = el("button",{class:"btn ghost"},"Test connection");
+  const out = el("div",{class:"explain",style:"display:none;white-space:pre-wrap"});
+  test.onclick = async ()=>{
+    S.workerUrl = inp.value.trim(); S.geminiKey = kinp.value.trim(); save();
+    out.style.display="block"; out.textContent="Testing…";
+    try{ out.textContent = "Connected. The tutor says: " + await askAI({type:"explain",concept:"Say 'ready to study' in five words or fewer.",context:""}); }
+    catch(err){ out.textContent = err.message==="no-worker" ? "Enter a Worker URL or a Gemini key first." : err.message; }
   };
-  const tb=el("div",{class:"toolbar"}); tb.append(saveB,test);
-  card.append(inp,tb,out);
-  m.append(card);
-  m.append(el("div",{class:"card"},`<h2 style="margin-top:0">Setup</h2>
-    <p>Deployment instructions for the Worker (done once, by the site owner) are kept in a separate document outside this site. Classmates only need the Worker URL above.</p>`));
+  const tcard = el("div",{class:"card"});
+  tcard.append(test,out);
+  m.append(tcard);
+  m.append(el("div",{class:"card"},`<h2 style="margin-top:0">Owner setup</h2>
+    <p>Deployment instructions for the shared Worker are kept in a separate document outside this site.</p>`));
 }
 
 /* ================= boot ================= */

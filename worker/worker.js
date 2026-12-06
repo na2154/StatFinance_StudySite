@@ -1,12 +1,14 @@
 /**
  * StatFinance Study Site — AI tutor proxy (Cloudflare Worker)
  *
- * Holds the Anthropic API key as a secret so it never appears in the site.
- * Deploy: paste this into a new Cloudflare Worker, then add a secret named
- * ANTHROPIC_API_KEY under Settings → Variables and Secrets.
+ * Calls Google Gemini (free tier) by default. Set a secret named
+ * GEMINI_API_KEY in the worker's own Settings -> Variables and Secrets.
+ * Optional fallback: if GEMINI_API_KEY is absent but ANTHROPIC_API_KEY is
+ * set, the worker calls Claude instead.
  */
 
-const MODEL = "claude-sonnet-5-5";
+const GEMINI_MODEL = "gemini-2.5-flash";
+const CLAUDE_MODEL = "claude-sonnet-5-5";
 const MAX_TOKENS = 700;
 
 const CORS = {
@@ -16,6 +18,7 @@ const CORS = {
 };
 
 function promptFor(body) {
+  if (body.prompt) return body.prompt;
   if (body.type === "grade") {
     return `You are a teaching assistant grading a practice final exam answer for the course ${body.course || "Statistical Methods in Finance (36-466/666)"}.
 
@@ -38,7 +41,6 @@ What's missing or wrong: (1-2 sentences; say "Nothing major" if solid)
 One tip: (a single sentence to improve exam answers like this)
 Keep it encouraging and under 120 words.`;
   }
-  // explain
   return `You are a patient tutor for the course ${body.course || "Statistical Methods in Finance (36-466/666)"}. A student wants a concept explained more deeply.
 
 ${body.context ? "Context:\n" + body.context + "\n" : ""}
@@ -47,40 +49,66 @@ Request: ${body.concept}
 Explain clearly in under 150 words, using intuition first and at most light math. End with a one-line memory hook.`;
 }
 
+async function callGemini(key, prompt) {
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: MAX_TOKENS },
+      }),
+    }
+  );
+  if (r.status === 429) return { status: 429, text: "rate-limited" };
+  if (!r.ok) return { status: 502, text: "Gemini API error: " + (await r.text()).slice(0, 300) };
+  const j = await r.json();
+  const text = (((j.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || "").join("") || "";
+  return { status: 200, text };
+}
+
+async function callClaude(key, prompt) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: CLAUDE_MODEL,
+      max_tokens: MAX_TOKENS,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (r.status === 429) return { status: 429, text: "rate-limited" };
+  if (!r.ok) return { status: 502, text: "Anthropic API error: " + (await r.text()).slice(0, 300) };
+  const j = await r.json();
+  return { status: 200, text: (j.content || []).map(c => c.text || "").join("") };
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (request.method !== "POST")
       return new Response("POST only", { status: 405, headers: CORS });
-    if (!env.ANTHROPIC_API_KEY)
-      return new Response("Worker is missing the ANTHROPIC_API_KEY secret", { status: 500, headers: CORS });
 
     let body;
     try { body = await request.json(); }
     catch { return new Response("Bad JSON", { status: 400, headers: CORS }); }
 
     const prompt = promptFor(body);
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
+    let out;
+    if (env.GEMINI_API_KEY) out = await callGemini(env.GEMINI_API_KEY, prompt);
+    else if (env.ANTHROPIC_API_KEY) out = await callClaude(env.ANTHROPIC_API_KEY, prompt);
+    else return new Response("Worker is missing the GEMINI_API_KEY secret", { status: 500, headers: CORS });
 
-    if (!r.ok) {
-      const t = await r.text();
-      return new Response("Anthropic API error: " + t.slice(0, 300), { status: 502, headers: CORS });
-    }
-    const j = await r.json();
-    const text = (j.content || []).map(c => c.text || "").join("");
-    return new Response(JSON.stringify({ text }), {
+    if (out.status === 429)
+      return new Response("rate-limited", { status: 429, headers: CORS });
+    if (out.status !== 200)
+      return new Response(out.text, { status: out.status, headers: CORS });
+    return new Response(JSON.stringify({ text: out.text }), {
       headers: { "content-type": "application/json", ...CORS },
     });
   },

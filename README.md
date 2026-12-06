@@ -18,7 +18,7 @@ Interactive study site for the Statistical Methods in Finance final
   to the professor's full PDF (in `pdfs/`).
 - **One-Pager** — printable cram sheet (Ctrl/Cmd-P).
 - **Flashcards** — 56 cards with mastery tracking.
-- **AI tutor** — Claude-powered grading of free-response answers and concept
+- **AI tutor** — Gemini-powered grading of free-response answers and concept
   explanations, via a Cloudflare Worker proxy (see `worker/README.md`).
 
 Everything is a single static `index.html`; progress is stored in your browser
