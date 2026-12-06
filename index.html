@@ -1689,14 +1689,14 @@ function examFR(id){ return FR.filter(s=>s.exam===id); }
 
 /* ================= nav ================= */
 const SECTIONS = [
- {id:"dashboard", label:"Dashboard", icon:"🏠"},
- {id:"onepager", label:"One-Pager", icon:"📜"},
- {id:"notes", label:"Part Notes", icon:"📘"},
- {id:"cards", label:"Flashcards", icon:"🃏"},
- {id:"mcdrill", label:"MC Drill · Sec 1", icon:"🎯"},
- {id:"frdrill", label:"Free Response · Sec 2", icon:"✍️"},
- {id:"exams", label:"Practice Exams", icon:"⏱️"},
- {id:"ai", label:"AI Tutor Setup", icon:"🤖"},
+ {id:"dashboard", label:"Dashboard"},
+ {id:"onepager", label:"One-Pager"},
+ {id:"notes", label:"Part Notes"},
+ {id:"cards", label:"Flashcards"},
+ {id:"mcdrill", label:"MC Drill · Sec 1"},
+ {id:"frdrill", label:"Free Response · Sec 2"},
+ {id:"exams", label:"Practice Exams"},
+ {id:"ai", label:"AI Tutor Setup"},
 ];
 let currentSection = "dashboard";
 function nav(id, arg){
@@ -1721,7 +1721,7 @@ async function askAI(payload){
 }
 function aiBox(container, payload, btnLabel){
   const wrap = el("div");
-  const btn = el("button",{class:"btn ghost",type:"button"}, btnLabel||"🤖 Ask AI");
+  const btn = el("button",{class:"btn ghost",type:"button"}, btnLabel||"Ask AI");
   const out = el("div",{class:"explain",style:"display:none;white-space:pre-wrap"});
   btn.onclick = async ()=>{
     out.style.display="block";
@@ -1774,12 +1774,11 @@ function renderDashboard(m){
       <li><b>Section 2 — Free response</b>: about <b>10 sets</b>. Each set gives you a page or two of the <b>Parts 1–11</b> post-lecture notes and asks 1–2 questions about it. It is about <i>recognizing and explaining</i> what's going on in the notes — not memorizing formulas or code.</li>
       <li>Both sections are handed out at the start; split the full <b>180 minutes</b> however you like.</li>
     </ul>
-    <p class="sub" style="margin:4px 0 0">Study plan: drill <b>MC Drill</b> for Section 1, drill <b>Free Response</b> for Section 2, then take the practice exams. Exams 4–7 mirror the real format and length.</p>`);
+    `);
   m.append(fmt);
 
   const pred = el("div",{class:"card"},`<h2 style="margin-top:0">Predicted high-yield concepts</h2>
-    <p class="sub">Based on the lecture notes' emphasis, the midterm question style, the professor's info sheets, and the two released sample questions.</p>
-    <h3>Section 1 favorites (Parts 12–15)</h3>
+        <h3>Section 1 favorites (Parts 12–15)</h3>
     <div class="pill-row">
       <span class="chip pri">Compounding &amp; continuous limit e^rT</span><span class="chip pri">Discounting / zero-coupon pricing P=Par·e⁻ᵀʸ</span>
       <span class="chip pri">Rates up ⇒ bond prices down</span><span class="chip pri">Short rate r(t), yield y(T), forward rate</span>
@@ -1802,30 +1801,29 @@ function renderDashboard(m){
       <span class="chip pri">Merton jumps &amp; the volatility smile</span><span class="chip pri">DEJD: separate up/down jump processes</span>
       <span class="chip pri">Mean models &amp; weighted least squares</span><span class="chip pri">Interpreting minimize() / logpdf code output</span>
     </div>
-    <p class="sub" style="margin-top:8px">The two released sample questions (Dec 1 &amp; Dec 3) ask "what conclusion do you draw from these figures?", "why does maximizing likelihood overfit?", "why is the Poisson process reasonable for jumps?" — every free-response set here practices that exact style.</p>`);
+    `);
   m.append(pred);
 
-  const links = el("div",{class:"card"},`<h2 style="margin-top:0">Original PDFs</h2><p class="sub">Every Part links to the professor's full notes — see <b>Part Notes</b>. Quick links:</p>
-    <a class="pdf-link" href="pdfs/midterm1_2026.pdf" target="_blank">📄 Midterm 1 (2026)</a>
-    <a class="pdf-link" href="pdfs/midterm2_2026.pdf" target="_blank">📄 Midterm 2 (2026)</a>
-    <a class="pdf-link" href="pdfs/midterm1_2025_answers.pdf" target="_blank">📄 Midterm 1 2025 + answers</a>
-    <a class="pdf-link" href="pdfs/midterm2_info.pdf" target="_blank">📄 Midterm 2 review sheet (Parts 6–11)</a>
-    <a class="pdf-link" href="pdfs/sample_question_1.pdf" target="_blank">📄 Sample final question 1</a>
-    <a class="pdf-link" href="pdfs/sample_question_2.pdf" target="_blank">📄 Sample final question 2</a>`);
+  const links = el("div",{class:"card"},`<h2 style="margin-top:0">Original PDFs</h2>
+    <a class="pdf-link" href="pdfs/midterm1_2026.pdf" target="_blank">Midterm 1 (2026)</a>
+    <a class="pdf-link" href="pdfs/midterm2_2026.pdf" target="_blank">Midterm 2 (2026)</a>
+    <a class="pdf-link" href="pdfs/midterm1_2025_answers.pdf" target="_blank">Midterm 1 2025 + answers</a>
+    <a class="pdf-link" href="pdfs/midterm2_info.pdf" target="_blank">Midterm 2 review sheet (Parts 6–11)</a>
+    <a class="pdf-link" href="pdfs/sample_question_1.pdf" target="_blank">Sample final question 1</a>
+    <a class="pdf-link" href="pdfs/sample_question_2.pdf" target="_blank">Sample final question 2</a>`);
   m.append(links);
 }
 
 /* ================= notes ================= */
 function renderNotes(m, openN){
-  m.append(el("div",null,`<h1>Part Notes</h1><p class="sub">Simplified, highlighted notes for all 15 Parts. <b>Parts 12–15</b> feed Section 1 (multiple choice); <b>Parts 1–11</b> feed Section 2 (free response). Each Part links to the professor's full PDF.</p>
-  <div class="pill-row" style="margin-bottom:14px"><span class="chip hard">Parts 12–15 → Section 1 MC</span><span class="chip medium">Parts 1–11 → Section 2 free response</span></div>`));
+  m.append(el("div",null,`<h1>Part Notes</h1><div class="pill-row" style="margin-bottom:14px"><span class="chip hard">Parts 12–15 → Section 1 MC</span><span class="chip medium">Parts 1–11 → Section 2 free response</span></div>`));
   PARTS.forEach(p=>{
     const d = el("details",{class:"ch card"});
     if(openN===p.n) d.setAttribute("open","");
     const sec1 = p.n>=12;
     d.innerHTML = `<summary>Part ${p.n}: ${p.title} <span class="chip ${sec1?"hard":"medium"}" style="margin-left:6px">${sec1?"Section 1":"Section 2"}</span><div class="sub" style="font-weight:400;margin:2px 0 0">${p.summary}</div></summary>
       <div class="note-body">${p.html}</div>
-      <div>${p.pdfs.map(f=>`<a class="pdf-link" href="pdfs/${f.file}" target="_blank">📄 ${f.label}</a>`).join(" ")}</div>`;
+      <div>${p.pdfs.map(f=>`<a class="pdf-link" href="pdfs/${f.file}" target="_blank">${f.label}</a>`).join(" ")}</div>`;
     m.append(d);
   });
 }
@@ -1876,8 +1874,7 @@ let cardSession=null;
 function renderCards(m){
   const counts = {know:0, again:0, new:0};
   CARDS.forEach(c=>counts[S.cards[c.id]||"new"]++);
-  m.append(el("div",null,`<h1>Flashcards</h1><p class="sub">${CARDS.length} cards across all 15 Parts. Click a card (or press Space) to flip; mark it to track mastery.</p>
-    <div class="grid c3">
+  m.append(el("div",null,`<h1>Flashcards</h1>    <div class="grid c3">
       ${statCard(counts.know,"mastered",Math.round(100*counts.know/CARDS.length))}
       ${statCard(counts.again,"needs review")}
       ${statCard(counts.new,"not seen yet")}
@@ -1909,12 +1906,12 @@ function paintCard(holder){
   const card = el("div",{class:"card flash-card"},`
     <div class="flash-meta"><span>Part ${c.part} · ${PARTS.find(p=>p.n===c.part).title}</span><span>${cs.i+1} / ${cs.pool.length}</span></div>
     ${cs.flipped?`<div class="flash-a">${c.a}</div>`:`<div class="flash-q">${c.q}</div>`}
-    <div class="sub" style="margin-top:12px">${cs.flipped?"":"click to reveal"}</div>`);
+    `);
   card.onclick = ()=>{ cs.flipped=!cs.flipped; paintCard(holder); };
   holder.append(card);
   const tb = el("div",{class:"toolbar"});
-  const again = el("button",{class:"btn ghost"},"🔁 Review again");
-  const know = el("button",{class:"btn"},"✅ Got it");
+  const again = el("button",{class:"btn ghost"},"Review again");
+  const know = el("button",{class:"btn"},"Got it");
   const skip = el("button",{class:"btn subtle"},"skip →");
   const adv = v=>{ if(v){S.cards[c.id]=v; save();} cs.i=(cs.i+1)%cs.pool.length; cs.flipped=false; paintCard(holder); };
   again.onclick=()=>adv("again"); know.onclick=()=>adv("know"); skip.onclick=()=>adv(null);
@@ -1926,7 +1923,7 @@ function mkSelect(opts){ const s=el("select"); opts.forEach(([v,l])=>s.append(el
 let drill=null;
 function renderMcDrill(m){
   m.append(el("div",null,`<h1>MC Drill — Section 1 practice</h1>
-    <p class="sub">${MC.length} multiple-choice questions on <b>Parts 12–15</b>, written in the midterms' style. Instant feedback with explanations. (Exam questions appear here too — drilling them is the point.)</p>`));
+    <p class="sub">${MC.length} questions on Parts 12–15.</p>`));
   const bar = el("div",{class:"toolbar"});
   const selPart = mkSelect([["all","All of Parts 12–15"]].concat(MC_PARTS.map(n=>[String(n),"Part "+n+": "+PARTS.find(p=>p.n===n).title])));
   const selDiff = mkSelect([["all","All difficulties"],["e","Easy"],["m","Medium"],["h","Exam level"]]);
@@ -1967,7 +1964,7 @@ function paintDrill(holder){
     check.remove();
     fb.append(el("div",{class:"explain"},`<b>${i===q.a?"Correct.":"Not quite — the answer is "+("abcd"[q.a])+"."}</b> ${q.exp}`));
     aiBox(fb,{type:"explain",course:"Statistical Methods in Finance (36-466/666)",
-      concept:q.q, context:"Multiple-choice question: "+q.q+"\nCorrect answer: "+q.opts[q.a]+"\nExplanation: "+q.exp},"🤖 Explain this concept further");
+      concept:q.q, context:"Multiple-choice question: "+q.q+"\nCorrect answer: "+q.opts[q.a]+"\nExplanation: "+q.exp},"Explain this concept further");
     const next = el("button",{class:"btn ghost",style:"margin-top:10px"},"Next →");
     next.onclick=()=>{ d.i=(d.i+1)%d.pool.length; paintDrill(holder); };
     fb.append(next);
@@ -1978,7 +1975,7 @@ function paintDrill(holder){
 /* ================= FR drill ================= */
 function renderFrDrill(m, openSet){
   m.append(el("div",null,`<h1>Free Response — Section 2 practice</h1>
-    <p class="sub">Each set mirrors the real Section 2: a condensed page of the <b>Parts 1–11</b> notes, then 1–2 questions asking you to explain what's going on. Write your answer, then compare with the model answer — or have the AI tutor grade it.</p>`));
+    <p class="sub">${FR.length} note-reading sets on Parts 1–11.</p>`));
   const groups = {};
   FR.forEach(s=>{ (groups[s.part]=groups[s.part]||[]).push(s); });
   const grid = el("div",{class:"drill-grid"});
@@ -2010,7 +2007,7 @@ function frQuestionBlock(set, qi, opts){
     fb.append(el("div",{class:"explain"},`<b>Model answer.</b> ${q.model}${q.rubric?`<br><br><b>Grader is looking for:</b> ${q.rubric}`:""}`));
   };
   tb.append(reveal);
-  const grade = el("button",{class:"btn"},"🤖 AI-grade my answer");
+  const grade = el("button",{class:"btn"},"AI-grade my answer");
   grade.onclick=async ()=>{
     const out = el("div",{class:"explain",style:"white-space:pre-wrap"},"Grading…");
     fb.append(out);
@@ -2034,8 +2031,8 @@ function renderFrSet(m, id){
   back.onclick=()=>nav("frdrill");
   m.append(back);
   m.append(el("div",null,`<h1 style="font-size:21px">${set.short} <span class="chip medium">Part ${set.part}</span></h1>`));
-  m.append(el("div",{class:"q-stem"},`<span class="stem-title">📄 From the notes — ${set.src}</span>${set.excerpt}
-    <div style="margin-top:8px"><a class="pdf-link" href="pdfs/${set.pdf}" target="_blank" style="margin:0">📄 Open the full original PDF</a></div>`));
+  m.append(el("div",{class:"q-stem"},`<span class="stem-title">From the notes — ${set.src}</span>${set.excerpt}
+    <div style="margin-top:8px"><a class="pdf-link" href="pdfs/${set.pdf}" target="_blank" style="margin:0">Open the full original PDF</a></div>`));
   set.qs.forEach((q,qi)=>m.append(frQuestionBlock(set,qi)));
 }
 
@@ -2043,14 +2040,13 @@ function renderFrSet(m, id){
 let exam=null;
 function renderExams(m){
   m.append(el("div",null,`<h1>Practice Exams</h1>
-    <p class="sub">Seven full practice finals. Each has <b>Section 1</b> (MC, Parts 12–15) and <b>Section 2</b> (free-response note sets, Parts 1–11), handed out together — just like the real thing. The real final: 33 MC + ~10 sets in 180 minutes.</p>`));
+    <p class="sub">Real final: 33 MC (Parts 12–15) + ~10 free-response sets (Parts 1–11) in 180 minutes.</p>`));
   const grid = el("div",{class:"drill-grid"});
   EXAMS.forEach(ex=>{
     const attempts = S.attempts[ex.id]||[];
     const best = attempts.length? Math.max(...attempts.map(a=>a.pct)) : null;
     const card = el("div",{class:"card"},`
       <h3 style="margin:0 0 2px">${ex.title} <span class="chip ${LEVEL_CHIP[ex.level]}">${LEVEL_NAME[ex.level]}</span></h3>
-      <div class="sub" style="margin-bottom:8px">${ex.desc}</div>
       <div class="sub">Section 1: <b>${examMC(ex.id).length} MC</b> · Section 2: <b>${examFR(ex.id).length} sets</b> · suggested ${ex.min} min</div>
       ${attempts.length?`<div class="pill-row" style="margin:6px 0">${attempts.slice(-5).map(a=>`<span class="chip ${a.pct>=80?"easy":a.pct>=60?"medium":"hard"}">${a.pct}%</span>`).join("")}</div>`:""}
       <div class="toolbar"><button class="btn" data-go>Start</button>${best!=null?`<span class="sub">best ${best}%</span>`:""}</div>`);
@@ -2146,7 +2142,7 @@ function renderExamRun(){
     });
     m.append(nav);
     const s=e.fr[e.i];
-    m.append(el("div",{class:"q-stem"},`<span class="stem-title">📄 Set ${e.i+1} of ${e.fr.length} — from the notes: ${s.src}</span>${s.excerpt}`));
+    m.append(el("div",{class:"q-stem"},`<span class="stem-title">Set ${e.i+1} of ${e.fr.length} — from the notes: ${s.src}</span>${s.excerpt}`));
     s.qs.forEach((q,qi)=>{
       const blk=el("div",{class:"q-block"},`<div class="q-text">${s.qs.length>1?("Q"+(qi+1)+". "):""}${q.q}</div>`);
       const ta=el("textarea",{class:"short"});
@@ -2186,7 +2182,7 @@ function gradeExam(){
     });
     blk.append(el("div",{class:"explain"},q.exp));
     if(got!==q.a) aiBox(blk,{type:"explain",course:"Statistical Methods in Finance (36-466/666)",concept:q.q,
-      context:"MC question: "+q.q+"\nCorrect: "+q.opts[q.a]+"\nStudent chose: "+(got!=null?q.opts[got]:"blank")+"\nExplanation: "+q.exp},"🤖 Explain why");
+      context:"MC question: "+q.q+"\nCorrect: "+q.opts[q.a]+"\nStudent chose: "+(got!=null?q.opts[got]:"blank")+"\nExplanation: "+q.exp},"Explain why");
     m.append(blk);
   });
   const fr2 = el("div",{class:"card"},`<h2 style="margin-top:0">Section 2 · Free response</h2>
@@ -2195,7 +2191,7 @@ function gradeExam(){
   const frHolder = el("div"); m.append(frHolder);
   const selfInputs=[];
   e.fr.forEach((s,i)=>{
-    frHolder.append(el("div",{class:"q-stem"},`<span class="stem-title">📄 Set ${i+1} — ${s.src}</span>${s.excerpt}`));
+    frHolder.append(el("div",{class:"q-stem"},`<span class="stem-title">Set ${i+1} — ${s.src}</span>${s.excerpt}`));
     s.qs.forEach((q,qi)=>{
       const blk=el("div",{class:"q-block"},`<div class="q-text">${s.qs.length>1?("Q"+(qi+1)+". "):""}${q.q}</div>
         <div class="explain"><b>Your answer:</b> ${esc(e.frAns[i][qi]||"(blank)")}</div>
@@ -2210,7 +2206,7 @@ function gradeExam(){
       frHolder.append(blk);
     });
   });
-  const gradeAll = el("button",{class:"btn"},"🤖 AI-grade all of Section 2");
+  const gradeAll = el("button",{class:"btn"},"AI-grade all of Section 2");
   gradeAll.onclick=async ()=>{
     if(!(S.workerUrl||"").trim()){ alert("Connect the AI tutor first (AI Tutor Setup in the sidebar)."); return; }
     gradeAll.disabled=true;
@@ -2257,7 +2253,7 @@ function gradeExam(){
 /* ================= AI setup ================= */
 function renderAI(m){
   m.append(el("div",null,`<h1>AI Tutor Setup</h1>
-    <p class="sub">Free-response grading and "explain this" use Claude through a small Cloudflare Worker that holds the API key — so no key ever lives in this site.</p>`));
+    `));
   const card=el("div",{class:"card"},`<h2 style="margin-top:0">Connect</h2>
     <p>Paste the Worker URL (ends in <code>.workers.dev</code>):</p>`);
   const inp=el("input",{type:"text",placeholder:"https://statfinance-tutor.YOURNAME.workers.dev",style:"width:100%;max-width:520px"});
@@ -2269,20 +2265,14 @@ function renderAI(m){
   test.onclick=async ()=>{
     S.workerUrl=inp.value.trim();save();
     out.style.display="block";out.textContent="Testing…";
-    try{ out.textContent="✅ Connected! Claude says: "+await askAI({type:"explain",concept:"Say 'ready to study' in five words or fewer.",context:""}); }
-    catch(err){ out.textContent="❌ "+(err.message==="no-worker"?"Enter a URL first.":err.message); }
+    try{ out.textContent="Connected. Claude says: "+await askAI({type:"explain",concept:"Say 'ready to study' in five words or fewer.",context:""}); }
+    catch(err){ out.textContent=""+(err.message==="no-worker"?"Enter a URL first.":err.message); }
   };
   const tb=el("div",{class:"toolbar"}); tb.append(saveB,test);
   card.append(inp,tb,out);
   m.append(card);
-  m.append(el("div",{class:"card"},`<h2 style="margin-top:0">Deploying the Worker (site owner, ~5 min)</h2>
-    <ol class="format-list">
-      <li>Create a free <a href="https://dash.cloudflare.com" target="_blank">Cloudflare</a> account → <b>Workers &amp; Pages → Create Worker</b>.</li>
-      <li>Replace the starter code with <a href="worker/worker.js" target="_blank"><code>worker/worker.js</code></a> from this repo and deploy.</li>
-      <li>In the Worker's <b>Settings → Variables and Secrets</b>, add a <b>secret</b> named <code>ANTHROPIC_API_KEY</code> with an API key from <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>.</li>
-      <li>Copy the Worker URL into the box above. Classmates just paste the same URL.</li>
-    </ol>
-    <p class="sub">Full steps with screenshots-level detail: <a href="worker/README.md" target="_blank">worker/README.md</a>.</p>`));
+  m.append(el("div",{class:"card"},`<h2 style="margin-top:0">Setup</h2>
+    <p>Deployment instructions for the Worker (done once, by the site owner) are kept in a separate document outside this site. Classmates only need the Worker URL above.</p>`));
 }
 
 /* ================= boot ================= */
@@ -2293,11 +2283,11 @@ function applyTheme(){
 function boot(){
   const nl=$("#navlist");
   SECTIONS.forEach(s=>{
-    const b=el("button",{class:"nav-btn","data-sec":s.id},`<span>${s.icon}</span> ${s.label}`);
+    const b=el("button",{class:"nav-btn","data-sec":s.id},s.label);
     b.onclick=()=>nav(s.id);
     nl.append(b);
   });
-  const t=el("button",{class:"btn ghost theme-toggle"},"🌗 Toggle theme");
+  const t=el("button",{class:"btn ghost theme-toggle"},"Toggle theme");
   t.onclick=()=>{
     const cur=document.documentElement.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
     S.theme=cur==="dark"?"light":"dark"; save(); applyTheme();
