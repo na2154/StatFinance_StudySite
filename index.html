@@ -1775,12 +1775,19 @@ function aiBox(container, payload, btnLabel){
 function statCard(big, label, pct){
   return `<div class="card"><div class="stat">${big}</div><div class="stat-label">${label}</div>${pct!=null?`<div class="bar"><i style="width:${pct}%"></i></div>`:""}</div>`;
 }
-function countdown(){
-  const exam = new Date("2026-12-11T08:30:00-05:00");
-  const ms = exam - Date.now();
-  if(ms<=0) return "Exam day — good luck!";
-  const d = Math.floor(ms/86400000), h = Math.floor(ms%86400000/3600000);
-  return d+"d "+h+"h";
+const QUOTES = [
+  ["It is the mark of a truly intelligent person to be moved by statistics.","George Bernard Shaw"],
+  ["In the middle of difficulty lies opportunity.","Albert Einstein"],
+  ["An investment in knowledge pays the best interest.","Benjamin Franklin"],
+  ["All models are wrong, but some are useful.","George Box"],
+  ["It always seems impossible until it is done.","Nelson Mandela"],
+  ["The best way to predict the future is to create it.","Peter Drucker"],
+  ["Luck is what happens when preparation meets opportunity.","Seneca"],
+  ["To understand God's thoughts we must study statistics, for these are the measure of His purpose.","Florence Nightingale"]
+];
+function dailyQuote(){
+  const day = Math.floor(Date.now()/86400000);
+  return QUOTES[day % QUOTES.length];
 }
 function attemptSummary(){
   let n=0, best=null;
@@ -1795,7 +1802,7 @@ function renderDashboard(m){
     <h1>Statistical Methods in Finance · Final Prep</h1>
     <p class="sub">36-466/666 · Final: <b>Friday Dec 11, 8:30–11:30 AM</b> · Margaret Morrison 103 · No notes, no calculator</p>
     <div class="grid c3">
-      ${statCard(countdown(),"until the final")}
+      ${(q=>`<div class="card"><div style="font-size:15.5px;font-style:italic;line-height:1.4">“${q[0]}”</div><div class="stat-label" style="margin-top:6px">— ${q[1]}</div></div>`)(dailyQuote())}
       ${statCard(at.n? at.n : "0","practice-exam attempts"+(at.best!=null?" · best "+at.best+"%":""))}
       ${statCard(mastered+" / "+CARDS.length,"flashcards mastered", Math.round(100*mastered/CARDS.length))}
       ${statCard(drilled+" / "+MC.length,"MC questions attempted", Math.round(100*drilled/MC.length))}
