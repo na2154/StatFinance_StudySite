@@ -17,7 +17,8 @@ Interactive study site for the Statistical Methods in Finance final
 - **Part Notes** — simplified, highlighted notes for all 15 Parts, each linking
   to the professor's full PDF (in `pdfs/`).
 - **One-Pager** — printable cram sheet (Ctrl/Cmd-P).
-- **Flashcards** — 56 cards with mastery tracking.
+- **Flashcards** — 56 cards rated Got it / Almost there / Review again.
+- **Progress tracking** — every MC question and flashcard you see is recorded (right/wrong history, ratings); the Dashboard shows total completed, and you can **export/import** the data as a JSON file to move between devices.
 - **AI tutor** — Gemini-powered grading of free-response answers and concept
   explanations, via a Cloudflare Worker proxy (see `worker/README.md`).
 
