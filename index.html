@@ -1741,6 +1741,187 @@ const LEVEL_NAME = {easy:"Easy", medium:"Medium", hard:"Exam level"};
 function examMC(id){ return MC.filter(q=>q.exam===id); }
 function examFR(id){ return FR.filter(s=>s.exam===id); }
 
+/* ================= Final free-response prep (5 announced topics) ================= */
+const FRP = [
+{id:"jd", icon:"⚡", title:"1 · Jump diffusion", parts:"Parts 6, 7, 11 (Lectures 9–11, 17–18)",
+facts:`<ul>
+<li><b>Model:</b> log price = Brownian motion with drift (diffusion) <mark>+ jumps that arrive as a Poisson process</mark>. Merton: <mark>one</mark> jump process, <mark>normal</mark> sizes. DEJD: <mark>two independent</mark> Poisson processes (up rate \\(\\lambda_u\\), down rate \\(\\lambda_d\\)), each with <mark>exponential</mark> sizes.</li>
+<li><b>Poisson process:</b> count in a window of length T ~ Poisson(\\(\\lambda T\\)); gaps ~ iid Exponential(\\(\\lambda\\)); disjoint windows independent; memoryless (a jump is never "due"); k-th arrival ~ Gamma(k, \\(\\lambda\\)).</li>
+<li><b>Why jumps:</b> heavy tails and sharp peaks in daily returns, and the volatility smile/skew that constant-σ Black-Scholes cannot produce.</li>
+<li><b>Fitting:</b> Merton implied-vol surface is a <mark>mean model → (weighted) least squares</mark>. DEJD return distribution is a <mark>full probability model → maximum likelihood</mark> (all parameters at once; negative log-likelihood into <code>minimize()</code>). SEs come from the inverse Hessian; compare models with AIC.</li></ul>`,
+out:`<pre class="code"># Illustrative fitted DEJD output (daily log returns)
+sigma      = 0.0087     # diffusion volatility per sqrt(day)
+lambda_up  = 0.021      # up jumps per day  (about 1 every 48 days)
+lambda_dn  = 0.034      # down jumps per day (about 1 every 29 days)
+eta_up     = 0.016      # mean up-jump size 1.6%
+eta_dn     = 0.024      # mean down-jump size 2.4%
+AIC:  Normal 18420 | Student-t 17610 | Merton 17555 | DEJD 17498</pre>`,
+prompts:[
+{q:"A classmate says the Poisson process is a bad model for market jumps because jumps are not 'scheduled'. Respond: why is it reasonable?",
+a:"Jumps (crashes, earnings surprises, news shocks) are rare, unpredictable, and arrive roughly independently of each other, which is exactly what the Poisson process assumes: events occur at a constant rate, disjoint intervals are independent, and the gaps are exponential and memoryless. Memorylessness says that having waited a long time without a jump does not make one 'due', which matches markets. It is an approximation (real jump rates cluster in crises), but it gives a tractable likelihood and captures heavy tails.",
+t:"Do not say jumps are 'normally distributed in time' or that they occur on a schedule. Rare + unpredictable + independent is the key phrase."},
+{q:"Explain the components of the fitted DEJD output above. What does it say about the market's asymmetry?",
+a:"The model says log price = diffusion with volatility σ plus two independent Poisson jump processes. Down jumps arrive more often (\\(\\lambda_{dn}\\)=0.034 vs 0.021 per day, roughly one every 29 vs 48 days) and are larger on average (2.4% vs 1.6%). So the model builds in a heavier left tail: crashes are both more frequent and bigger than rallies. σ=0.87% per day is the 'ordinary' day-to-day noise; the jumps account for the extreme days the normal cannot explain.",
+t:"Rate and size are different things: λ is how often, η is how big. Quote both for each direction. Don't call σ the total volatility, since jumps add variance on top of it."},
+{q:"Merton versus DEJD: what is different, and what does DEJD buy you?",
+a:"Merton has one jump process with normal jump sizes, so up and down jumps are symmetric in distribution. DEJD has two independent Poisson processes with exponential sizes and separate rates and means, so it can produce asymmetric (skewed) heavy tails. Exponential sizes have heavier tails than normal sizes and give tractable option-pricing formulas. On the price scale an up-jump factor is Pareto (above 1) and a down-jump factor lies in (0,1).",
+t:"Do not say DEJD has 'more jumps'. The difference is two processes plus exponential, not normal, sizes."},
+{q:"Why does adding jumps to Black-Scholes produce a volatility smile or skew? Why might the fit use weighted least squares?",
+a:"Jumps put extra probability on large moves, so far out-of-the-money options (which pay off only in extreme scenarios) are worth more than constant-σ GBM says. To match those higher prices Black-Scholes needs a higher implied σ at extreme strikes, which bends the implied-vol curve into a smile; asymmetric (mostly downward) jumps tilt it into a skew. The implied-vol surface is a mean model (E[IV] = m(θ, strike, maturity)) with no distribution for the scatter, so it is fit by least squares. Weighted LS gives heavily traded options, whose prices are more reliable, more weight.",
+t:"Smile contradicts constant σ in GBM: if GBM were right implied vol would be flat across strikes."},
+{q:"You are shown AIC for Normal, Student-t, Merton and DEJD fits to daily returns (table above). Which model do you pick, and why not just compare the log-likelihoods?",
+a:"Smaller AIC is better, so DEJD (17498) beats Merton (17555), t (17610) and Normal (18420). The normal is far behind because it cannot produce the heavy tails of daily returns. Raw log-likelihood always favors the bigger model (adding parameters never lowers the maximized likelihood), so it overfits; AIC = −2ℓ + 2p penalizes the number of parameters p. Caveat: AIC targets prediction; BIC (heavier penalty) targets the 'true' model.",
+t:"Smaller AIC wins. Likelihood comparisons ignore parameter count. Beating the normal does not by itself prove jumps exist, since a t also fits tails; the jump model additionally describes the dynamics (how price evolves over time)."}
+]},
+{id:"pca", icon:"📉", title:"2 · PCA of yield curves", parts:"Parts 12–13 (Lectures 19–21)",
+facts:`<ul>
+<li><b>Setup:</b> yields at many maturities (e.g. 1 mo … 30 yr), observed daily. Run PCA on <mark>day-to-day changes</mark> (<code>.diff().dropna()</code>), not on yield levels.</li>
+<li><b>Mechanics:</b> components = eigenvectors of the sample covariance matrix; eigenvalue \\(\\lambda_j\\) = variance along component j; <mark>variance explained = \\(\\lambda_j / \\sum_k \\lambda_k\\)</mark>. Components are uncorrelated, ordered by decreasing variance, and centered at the sample mean.</li>
+<li><b>Interpretation:</b> PC1 = <mark>parallel shift</mark> (loadings all the same sign), PC2 = <mark>twist/slope</mark> (short and long ends move oppositely), PC3 = <mark>butterfly/curvature</mark> (middle vs the two ends). First three usually explain over 95%.</li>
+<li><b>Scaling:</b> same units (all yields) → do <mark>not</mark> standardize; different units → standardize (correlation matrix). Link to Nelson-Siegel: level, slope, curvature are the analogous factors, but PCA lets the data choose them.</li></ul>`,
+out:`<pre class="code">pca = PCA(n_components=3).fit(dyield)
+pca.explained_variance_ratio_   # [0.81  0.13  0.04]    cumulative 0.98
+pca.components_  # maturity:   2y     5y     10y    30y
+# PC1                        [ 0.42   0.55   0.52   0.41 ]   all same sign
+# PC2                        [-0.60  -0.28   0.25   0.71 ]   sign flip
+# PC3                        [ 0.55  -0.45  -0.38   0.58 ]   ends vs middle</pre>`,
+prompts:[
+{q:"Interpret the output above: what does each principal component represent and how much does each explain?",
+a:"PC1 explains 81% of the variance in daily yield changes. Its loadings are all positive and similar across maturities, so it is a parallel shift: all rates rise or fall together. PC2 (13%) has negative loadings at short maturities and positive at long, so it is a twist: the curve steepens or flattens. PC3 (4%) has the same sign at the 2y and 30y ends and the opposite sign in the middle: a butterfly (curvature). Together they explain 98%, so a curve of many maturities can be summarized by three numbers per day.",
+t:"Say 'explains X% of the variance of the daily changes', not of the yields. Do not claim the sign tells direction: the sign of a whole component is arbitrary (v and −v are the same axis)."},
+{q:"Why is PCA run on daily changes of the yield curve rather than on the yields themselves?",
+a:"Yield levels are highly persistent and close to non-stationary, so the covariance of levels is dominated by slow trends and the first component would mostly capture those trends. Day-to-day changes are close to stationary, so the covariance matrix is a meaningful, stable summary of how the curve actually moves and the components are interpretable as shift/twist/butterfly.",
+t:"The answer is stationarity/meaningful covariance, not 'to make the data normal'."},
+{q:"A scree plot shows eigenvalues 0.81, 0.13, 0.04, 0.01, 0.005, 0.005. How many components would you keep and how do you justify it?",
+a:"Keep three. The scree plot has an elbow after the third component; the first three together explain 98% of total variance, and the remaining ones each add less than 1%. Variance explained by component j is its eigenvalue divided by the sum of all eigenvalues (the trace of the covariance matrix). Keeping three also matches the interpretable level/slope/curvature story.",
+t:"Show the arithmetic: 0.81+0.13+0.04 = 0.98 of 1.00. Don't pick 'the ones above the mean' without justification."},
+{q:"Should the yields be standardized before PCA? What changes if they are?",
+a:"For yield curves, no: every column is in the same units (percentage points), so the differing variances across maturities carry real information (for example, short rates move more). Standardizing would equalize every maturity and distort the structure. Variables are always mean-centered. If the variables had different units (for example returns and volume), you should standardize, which is the same as doing PCA on the correlation matrix, because otherwise the largest-scale variable dominates the first component.",
+t:"Centering is not scaling. PCA always centers; scaling is the choice."},
+{q:"What are the limitations of PCA here, and what does <code>transform()</code> do?",
+a:"PCA finds only linear structure and is purely descriptive of the sample covariance: it says nothing about why rates move or about future dynamics, and components are only uncorrelated, not independent. <code>transform()</code> takes a (centered) new day's change in yields and projects it onto the components, giving its scores: how much of that day's move was shift, twist, butterfly. Dropping minor components compresses the curve to three numbers with little loss.",
+t:"Uncorrelated ≠ independent. PCs are fit to the sample, so they can change in another period."}
+]},
+{id:"gam", icon:"🧮", title:"3 · Gamma distribution fit (MLE)", parts:"Parts 8–10 (Lectures 12–17)",
+facts:`<ul>
+<li><b>Gamma(a, scale θ):</b> positive, right-skewed; mean = \\(a\\theta\\), variance = \\(a\\theta^2\\). Fits positive quantities (waiting times, squared returns, volatility levels), never signed returns.</li>
+<li><b>Recipe:</b> negative log-likelihood = <code>-np.sum(gamma.logpdf(x, a, scale=s))</code> (sum because data independent: joint = product, log turns it into a sum; negative because <code>minimize()</code> minimizes). Pass start values; the optimizer returns \\(\\hat a, \\hat\\theta\\) and the minimum value of the negative log-likelihood.</li>
+<li><b>Uncertainty:</b> \\(\\hat\\theta\\) ≈ Normal(θ, inverse Hessian); SE = square roots of the diagonal. Sharp valley (large curvature) ⇒ small SE. <b>Invariance:</b> MLE of g(θ) = g(\\(\\hat\\theta\\)). <b>Delta method</b> gives SE of g(\\(\\hat\\theta\\)) using the Jacobian.</li>
+<li><b>Compare models:</b> AIC = −2ℓ + 2p = 2·(min neg. log-lik.) + 2p.</li></ul>`,
+out:`<pre class="code">def negloglik(theta, x):
+    return -np.sum(gamma.logpdf(x, theta[0], scale=theta[1]))
+out = minimize(negloglik, [1.0, 1.0], args=(x,))
+out.x      # [ 2.31   0.0047 ]     a-hat (shape), theta-hat (scale)
+out.fun    # -4172.6               minimized negative log-likelihood
+out.hess_inv
+# [[ 0.0090  -1.7e-5 ]
+#  [-1.7e-5    4.1e-8 ]]          approx. covariance of (a-hat, theta-hat)</pre>`,
+prompts:[
+{q:"Explain, line by line, what the code above does and why the same recipe works for almost any probability model.",
+a:"<code>gamma.logpdf</code> evaluates the log-density of every observation under candidate parameters; summing uses independence (joint density is a product, so its log is a sum). The minus sign converts maximizing the log-likelihood into minimizing, which is what <code>minimize()</code> does. <code>[1.0, 1.0]</code> are starting values for (shape, scale); <code>args</code> passes the data. The returned <code>x</code> is the MLE. To fit another distribution (normal, t, GED, jump models) you only swap in its log-pdf, because the recipe just needs an evaluable log-likelihood.",
+t:"Maximizing the log-likelihood has the same argmax as the likelihood; it is not 'more accurate'. The log also avoids numerical underflow from multiplying tiny densities."},
+{q:"Interpret the fitted parameters and compute the fitted mean and variance. What kind of data would this fit?",
+a:"Shape \\(\\hat a\\)=2.31, scale \\(\\hat\\theta\\)=0.0047. Mean = a·θ ≈ 0.0109 and variance = a·θ² ≈ 5.1e-5 (SD ≈ 0.0071). Since a is not close to 1, the data are not exponential (Gamma(1,θ) is exponential); a>1 means the density rises from 0 to a mode at (a−1)θ ≈ 0.0062 and then has a long right tail. This suits positive, right-skewed data like daily volatility, absolute or squared returns, or waiting times between events; it cannot be applied to signed returns.",
+t:"Check whether the scale parameterization is used (scale = 1/rate). Gamma has support on positive values only."},
+{q:"How do you get standard errors for \\(\\hat a\\) and \\(\\hat\\theta\\)? Is the shape estimate precise?",
+a:"The MLE is approximately Normal with covariance equal to the inverse of the Hessian of the negative log-likelihood at the minimum (<code>hess_inv</code>). The SEs are the square roots of its diagonal: SE(\\(\\hat a\\)) = √0.0090 ≈ 0.095, SE(\\(\\hat\\theta\\)) = √4.1e-8 ≈ 0.0002. An approximate 95% interval for a is 2.31 ± 1.96(0.095) ≈ (2.12, 2.50), which excludes 1, so the data are significantly different from exponential. The negative off-diagonal says the two estimates trade off against each other: a larger shape pairs with a smaller scale.",
+t:"Hessian = second derivatives, Jacobian = first derivatives. The inverse Hessian is the covariance, not the Hessian itself. The BFGS <code>hess_inv</code> is only an approximation."},
+{q:"You want the probability that a daily value exceeds 0.03 (or a 95th-percentile risk number) under the fitted gamma, with an error bar. How?",
+a:"By invariance, the MLE of any function g(θ) is g(\\(\\hat\\theta\\)): plug the fitted (a, θ) into the gamma survival function (or percentile function). For the standard error, use the Delta method: Var(g(\\(\\hat\\theta\\))) ≈ J Σ Jᵀ where J is the Jacobian (row of partial derivatives of g with respect to a and θ) and Σ is the inverse Hessian. That yields an approximately normal estimate and confidence interval.",
+t:"Invariance gives the point estimate, the Delta method gives the uncertainty. Both needed."},
+{q:"A second model, a lognormal fit, has minimized negative log-likelihood −4150.2 with 2 parameters. Which is better?",
+a:"Both have p=2, so the model with the lower AIC is the one with the lower negative log-likelihood. Gamma: AIC = 2(−4172.6)+4 = −8341.2; lognormal: 2(−4150.2)+4 = −8296.4. Gamma is smaller, so it fits better by 44.8 AIC units, a decisive difference. With equal parameter counts the penalty cancels, so the comparison reduces to log-likelihood.",
+t:"Sign trap: the optimizer reports the NEGATIVE log-likelihood. AIC = 2×(that) + 2p, smaller is better."}
+]},
+{id:"beta", icon:"📈", title:"4 · Beta calculation (CAPM)", parts:"Part 15 (Lecture 22)",
+facts:`<ul>
+<li><b>Excess return</b> = return − risk-free rate (13-week T-bill, ^IRX). CAPM: E(\\(R_i\\)) − \\(r_0\\) = \\(\\beta_i\\)(E(\\(R_M\\)) − \\(r_0\\)). This line is the <mark>security market line</mark>.</li>
+<li><b>Beta:</b> \\(\\beta_i = \\frac{Cov(R_M, R_i)}{V(R_M)}\\) = <mark>slope of the regression of stock excess returns on market excess returns</mark> = \\(\\rho_{iM}\\frac{\\sigma_i}{\\sigma_M}\\).</li>
+<li><b>Meaning:</b> β=1 moves with the market; β>1 aggressive (amplifies); β<1 defensive; β<0 moves against the market.</li>
+<li><b>Decomposition:</b> V(\\(R_i\\)) = \\(\\beta_i^2 V(R_M)\\) + V(ε); \\(R^2\\) is the share of variance that is market (systematic) risk. The intercept (alpha) should be ≈ 0 if CAPM holds. CAPM is a mean model: it says nothing about the scatter.</li></ul>`,
+out:`<pre class="code">import statsmodels.api as sm
+res = sm.OLS(excess_stock, sm.add_constant(excess_mkt)).fit()
+#             coef     std err      t      P>|t|
+# const      0.0002     0.0003    0.67     0.50     (alpha)
+# mkt        1.32       0.045    29.3     0.000     (beta)
+# R-squared: 0.58</pre>`,
+prompts:[
+{q:"Given Cov(\\(R_M\\), \\(R_i\\)) = 0.00045 and V(\\(R_M\\)) = 0.0003 (daily), compute β and interpret. Then find the CAPM expected return if \\(r_0\\)=2% and the expected market return is 8%.",
+a:"β = Cov/Var = 0.00045 / 0.0003 = 1.5. The stock amplifies market moves: a 1% market excess return goes with about 1.5% for the stock, so it is aggressive. CAPM: E(R_i) = r_0 + β(E(R_M) − r_0) = 2% + 1.5(8% − 2%) = 11%. The extra 3% over the market is compensation for taking 1.5 times the market risk.",
+t:"Use the market EXCESS return (8% − 2% = 6%), not 8%. Beta is dimensionless; check that both inputs are on the same time scale (daily with daily)."},
+{q:"Interpret the regression output above. What do the intercept, the slope, and R² tell you?",
+a:"β̂ = 1.32 with SE 0.045 (t≈29): the stock moves 1.32% for each 1% in the market excess return, so it is aggressive. The intercept (alpha) of 0.0002 has t=0.67 and p=0.50, so it is not distinguishable from zero, consistent with CAPM (no abnormal return beyond what beta explains). R²=0.58 says 58% of the stock's return variance is explained by market movements (systematic, non-diversifiable risk) and the remaining 42% is idiosyncratic risk that diversification can remove.",
+t:"R² is not beta, and a high beta does not mean a high R². Alpha not significant does not prove alpha is zero."},
+{q:"Test whether this stock is riskier than the market (H0: β = 1). Is a 95% confidence interval consistent?",
+a:"The relevant test is against 1, not 0: t = (1.32 − 1)/0.045 ≈ 7.1, far beyond ±1.96, so reject H0 and conclude β is significantly above 1. The 95% interval 1.32 ± 1.96(0.045) ≈ (1.23, 1.41) excludes 1, which agrees. The t=29 printed in the table tests β = 0 and is a different question.",
+t:"The printed p-value tests β=0. Recenter at 1 for 'riskier than the market'."},
+{q:"Why is beta the regression slope, and how is it linked to correlation? Could two stocks with the same correlation to the market have different betas?",
+a:"Least-squares slope of y on x is Cov(x,y)/Var(x), which is exactly the Cov(R_M, R_i)/V(R_M) in CAPM. Writing Cov = ρσ_iσ_M gives β = ρ·σ_i/σ_M. So two stocks with the same correlation can have very different betas if their volatilities differ: the more volatile stock has the larger beta. Correlation measures how tightly the stock follows the market; beta measures how far it moves per unit of market move.",
+t:"Beta and correlation are different. Beta can exceed 1; correlation cannot."},
+{q:"Where does beta sit on the security market line, and why does the market only pay for beta, not total volatility?",
+a:"The SML plots expected excess return against β, a straight line through the origin with slope E(R_M) − r_0. A stock above the line has positive alpha (offers more return than its beta justifies); below the line it is overpriced. Idiosyncratic risk can be diversified away in a portfolio, so investors are not compensated for it; only market (systematic) risk, measured by β, earns a premium. In portfolio terms, the efficient portfolio is on the capital market line, where all investors mix the risk-free asset with the tangency (market) portfolio, the one maximizing the Sharpe ratio.",
+t:"SML is for individual assets (x-axis β). CML is for efficient portfolios (x-axis standard deviation). Sharpe = (E(R_p) − r_0)/SD(R_p), the slope of the CML."}
+]},
+{id:"norm", icon:"🔔", title:"5 · Assessing normality", parts:"Part 2 (Lectures 3–4); links to Parts 1, 10",
+facts:`<ul>
+<li><b>Tools:</b> histogram/<mark>KDE</mark> (bandwidth h: small = jagged, large = oversmoothed), <mark>normal probability (QQ) plot</mark>, skewness and kurtosis, formal tests (<mark>Shapiro-Wilk, Jarque-Bera</mark>, H0: data are normal).</li>
+<li><b>QQ plot:</b> sorted sample vs normal quantiles. Straight line ⇒ plausible. <mark>S-shape, points below the line at left and above at right ⇒ heavier tails</mark>; curve bending one way ⇒ skew.</li>
+<li><b>Empirical result:</b> daily log returns are <mark>leptokurtic</mark>: sharp peak, heavy tails, more outliers than a normal allows. Excess kurtosis ≫ 0. Crashes much more frequent than normal predicts.</li>
+<li><b>Careful:</b> a small p-value rejects normality but does not say how; failing to reject does not prove normality. Jarque-Bera has low power in small samples. Under GBM, log returns are normal, <i>prices</i> are lognormal.</li></ul>`,
+out:`<pre class="code">from scipy import stats
+stats.skew(r)               # -0.41
+stats.kurtosis(r)           #  7.9    (excess kurtosis; normal = 0)
+stats.jarque_bera(r)        # statistic=5210.4, pvalue=0.0
+stats.shapiro(r)            # statistic=0.931, pvalue=1e-30
+# QQ plot: line in the middle, left end far BELOW, right end far ABOVE</pre>`,
+prompts:[
+{q:"What do the statistics and QQ-plot description above say about the daily returns? Are they normal?",
+a:"No. Excess kurtosis 7.9 (normal = 0) means much heavier tails and a sharper peak than a normal: leptokurtic. Skewness −0.41 means a longer left tail (big drops more than big rallies). Jarque-Bera (which is built from sample skewness and kurtosis) and Shapiro-Wilk both have p-values essentially 0, so we reject H0 of normality. The QQ plot agrees: the points follow the line in the middle but fall below it at the left end and above it at the right end, the S-shape that signals heavier tails than normal.",
+t:"State the direction: heavier tails, not just 'not normal'. Excess kurtosis is relative to 0, raw kurtosis relative to 3."},
+{q:"How do you read a normal QQ plot? Describe what you would see for (a) normal data, (b) heavy-tailed data, (c) right-skewed data.",
+a:"A QQ plot graphs sorted sample values against the corresponding standard normal quantiles. (a) Normal data: points lie near a straight line. (b) Heavy tails: S-shape, the extreme points on the left lie below the line and on the right above it, because the sample's extremes are more extreme than a normal's. (c) Right skew: points curve upward, bending above the line at the right end with a compressed left side. The line's intercept and slope reflect the sample mean and SD.",
+t:"Orientation matters. For the usual layout (theoretical on x, sample on y), heavy tails = left below, right above."},
+{q:"A KDE of the returns looks bell-shaped and a student says 'so it's normal'. What is wrong, and what does the bandwidth do?",
+a:"The center of the density can look bell-shaped even when the tails are heavy; the problems are in the tails, which a density plot hides, and the shape depends on the bandwidth. The KDE places a smooth kernel bump on each observation and sums them. A small bandwidth gives a jagged, overfit curve; a large bandwidth oversmooths and can hide a sharp peak and tails, making things look more normal. A QQ plot or tail statistics are better for tail assessment, and overlaying a fitted normal density shows the sharper peak and heavier tails.",
+t:"Bandwidth is a smoothing parameter, not a normality parameter. Histograms suffer from arbitrary binning, which is what KDE improves."},
+{q:"Jarque-Bera rejects normality with p ≈ 0 for a sample of 5,000 daily returns. Is the conclusion reliable? What are the limitations of the test?",
+a:"Rejecting is credible here: the sample is large and the departures (kurtosis 7.9) are huge, matching the QQ plot. JB tests H0: skewness 0 and excess kurtosis 0, using the sample values of both. Known issues: in small samples it does not achieve its stated Type I error rate and has low power, so failing to reject with few observations proves little. With very large samples tiny, practically irrelevant departures also get rejected, so pair it with plots and effect sizes (how far the tails are off). A small p-value says 'not normal', not 'how'.",
+t:"Never say a high p-value proves normality. Mention small-sample unreliability."},
+{q:"If daily log returns are not normal, what does that mean for the lognormal (GBM) model, and what do you do instead?",
+a:"GBM implies log returns are normal (prices lognormal), so heavy tails contradict it: crashes are far more frequent than GBM predicts, so Black-Scholes underprices tail risk (the volatility smile). Remedies, all in the course: heavy-tailed marginals (Student-t, GED, skewed-t) fit by MLE, volatility clustering models (GARCH/APARCH, because returns also show clustering), and jump models (Merton, DEJD). Choose among them with AIC, which balances fit against the number of parameters, and the heavy-tailed fits beat the normal by a wide margin.",
+t:"Normal log return ⇔ lognormal price; don't say prices are normal. Heavy tails come from both jumps and changing volatility."}
+]}
+];
+function renderFrPrep(m){
+  S.frp = S.frp || {};
+  m.append(el("div",null,`<h1>Final Free Response · 5 announced topics</h1>
+  <p class="sub">The final's free-response questions: <b>jump diffusion, PCA of yield curves, gamma fit, beta calculation, assessing normality</b>. Each topic: key facts, what the printed output looks like, then likely prompts with model answers. The output numbers are illustrative; practice reading them, not memorizing them. Graders want the <b>interpretation sentence</b>, not code or formulas. <br><span class="ai-note">Code samples are Python/scipy/statsmodels as used in the lecture notes.</span></p>`));
+  const tabs = el("div",{class:"pill-row",style:"margin:10px 0 16px"});
+  FRP.forEach(t=>{ const b=el("button",{class:"chip","data-t":t.id,style:"cursor:pointer;border:1.5px solid var(--line);font:inherit;font-size:13.5px"},t.icon+" "+t.title); tabs.append(b); });
+  m.append(tabs);
+  const body = el("div"); m.append(body);
+  function show(id){
+    const t = FRP.find(x=>x.id===id);
+    tabs.querySelectorAll("button").forEach(b=>b.style.background = b.dataset.t===id ? "var(--gold-soft)" : "");
+    const done = t.prompts.filter((_,i)=>S.frp[t.id+"_"+i]).length;
+    body.innerHTML = `<div class="card"><h2 style="margin-top:0">${t.icon} ${t.title}</h2><div class="sub">${t.parts} · ${done}/${t.prompts.length} prompts reviewed</div>
+      <h3>Key facts</h3>${t.facts}<h3>What the output looks like</h3>${t.out}</div>`;
+    t.prompts.forEach((p,i)=>{
+      const k = t.id+"_"+i;
+      const d = el("details",{class:"ch card"});
+      d.innerHTML = `<summary>Prompt ${i+1}. ${p.q}</summary>
+        <div class="note-body"><div class="callout good"><b>Model answer</b>${p.a}</div>
+        <div class="callout warn"><b>Traps</b>${p.t}</div>
+        <label style="cursor:pointer"><input type="checkbox" ${S.frp[k]?"checked":""}> I can answer this without looking</label></div>`;
+      d.querySelector("input").onchange = e=>{ S.frp[k]=e.target.checked; save(); };
+      body.append(d);
+    });
+    if(window.renderMathInElement) try{ renderMathInElement(body,{delimiters:[{left:"\\[",right:"\\]",display:true},{left:"\\(",right:"\\)",display:false}],throwOnError:false}); }catch(e){}
+  }
+  tabs.querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.dataset.t));
+  show(FRP[0].id);
+}
+
 /* ================= nav ================= */
 const SECTIONS = [
  {id:"dashboard", label:"Dashboard"},
@@ -1748,6 +1929,7 @@ const SECTIONS = [
  {id:"notes", label:"Part Notes"},
  {id:"cards", label:"Flashcards"},
  {id:"mcdrill", label:"MC Drill · Sec 1"},
+ {id:"frprep", label:"★ Final FR · 5 topics"},
  {id:"frdrill", label:"Free Response · Sec 2"},
  {id:"exams", label:"Practice Exams"},
  {id:"ai", label:"AI Tutor Setup"},
@@ -1760,7 +1942,7 @@ function nav(id, arg){
   const m = $("#main"); m.innerHTML = "";
   m.classList.toggle("wide", id==="onepager");
   ({dashboard:renderDashboard, onepager:renderOnePager, notes:renderNotes, cards:renderCards,
-    mcdrill:renderMcDrill, frdrill:renderFrDrill, exams:renderExams, ai:renderAI}[id])(m, arg);
+    mcdrill:renderMcDrill, frdrill:renderFrDrill, frprep:renderFrPrep, exams:renderExams, ai:renderAI}[id])(m, arg);
   window.scrollTo(0,0);
 }
 
